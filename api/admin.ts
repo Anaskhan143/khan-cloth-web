@@ -28,9 +28,9 @@ const TABLES = {
 type Table = keyof typeof TABLES
 
 /**
- * Vercel names the Blob token BLOB_READ_WRITE_TOKEN by default, but adds a
- * prefix if one was chosen when connecting the store — so look for any
- * variable that holds a Blob read-write token.
+ * Blob credentials. Newer Vercel projects connect a store with only
+ * BLOB_STORE_ID (the library then signs in with Vercel's OIDC token, no secret
+ * needed). Older ones set BLOB_READ_WRITE_TOKEN, sometimes with a prefix.
  */
 function blobToken() {
   if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN
@@ -38,6 +38,10 @@ function blobToken() {
     if (value && key.endsWith('READ_WRITE_TOKEN') && value.startsWith('vercel_blob_rw_')) return value
   }
   return ''
+}
+
+function blobConnected() {
+  return Boolean(blobToken() || process.env.BLOB_STORE_ID)
 }
 
 function password() {
@@ -97,7 +101,7 @@ export async function GET(request: Request) {
   return json({
     loggedIn: isLoggedIn(request),
     configured: Boolean(password() && db()),
-    photos: Boolean(blobToken()),
+    photos: blobConnected(),
   })
 }
 
@@ -107,8 +111,8 @@ export async function POST(request: Request) {
   // ——— Image upload (raw body) ———
   if (url.searchParams.get('action') === 'upload') {
     if (!isLoggedIn(request)) return json({ error: 'Please sign in again.' }, { status: 401 })
-    const token = blobToken()
-    if (!token) {
+    const token = blobToken() || undefined
+    if (!blobConnected()) {
       return json({ error: 'Photo storage is not connected (Vercel Blob).' }, { status: 503 })
     }
     const folder = (url.searchParams.get('folder') ?? 'misc').replace(/[^a-z0-9/_-]/gi, '').slice(0, 80)
