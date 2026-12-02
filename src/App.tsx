@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ScrollToTop } from './components/ScrollToTop'
 import { AuthProvider } from './context/AuthContext'
 import { ContentProvider } from './context/ContentContext'
-import { CollectionPage } from './pages/CollectionPage'
 import { FabricDetailPage } from './pages/FabricDetailPage'
 import { HomePage } from './pages/HomePage'
 import { StitchingPage } from './pages/StitchingPage'
@@ -50,9 +49,9 @@ export default function App() {
           <ScrollToTop />
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/collection" element={<CollectionPage />} />
+            <Route path="/collection" element={<Navigate to={{ pathname: '/', hash: '#fabrics' }} replace />} />
             <Route path="/collection/:fabricId" element={<FabricDetailPage />} />
-            <Route path="/collections" element={<Navigate to="/collection" replace />} />
+            <Route path="/collections" element={<Navigate to={{ pathname: '/', hash: '#fabrics' }} replace />} />
             <Route path="/stitching" element={<StitchingPage />} />
 
             <Route

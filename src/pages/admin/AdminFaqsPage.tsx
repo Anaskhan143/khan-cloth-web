@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useContent } from '../../context/ContentContext'
 import type { FaqItem } from '../../data/faq'
-import { supabase } from '../../lib/supabase'
+import { db } from '../../lib/adminApi'
 
 function slugify(value: string) {
   return value
@@ -20,19 +20,15 @@ export function AdminFaqsPage() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    if (!editing || !supabase) {
-      setError('Supabase is not configured.')
-      return
-    }
+    if (!editing) return
     const id = editing.id || slugify(editing.question) || `faq-${Date.now()}`
     setBusy(true)
     const sortOrder = faqs.findIndex((f) => f.id === id)
-    const { error: saveError } = await supabase.from('faqs').upsert({
+    const { error: saveError } = await db.from('faqs').upsert({
       id,
       question: editing.question,
       answer: editing.answer,
       sort_order: sortOrder >= 0 ? sortOrder : faqs.length,
-      updated_at: new Date().toISOString(),
     })
     setBusy(false)
     if (saveError) {
@@ -44,8 +40,8 @@ export function AdminFaqsPage() {
   }
 
   const remove = async (id: string) => {
-    if (!supabase || !window.confirm('Delete this FAQ?')) return
-    await supabase.from('faqs').delete().eq('id', id)
+    if (!window.confirm('Delete this FAQ?')) return
+    await db.from('faqs').delete().eq('id', id)
     await refresh()
   }
 

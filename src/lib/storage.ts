@@ -1,7 +1,5 @@
 import { compressImageFile } from './images'
-import { supabase } from './supabase'
-
-const BUCKET = 'fabrics'
+import { adminUpload } from './adminApi'
 
 function isHeicLike(file: File) {
   const type = file.type.toLowerCase()
@@ -37,21 +35,10 @@ async function convertHeicIfNeeded(file: File): Promise<File> {
   return new File([blob], `${base}.jpg`, { type: 'image/jpeg' })
 }
 
-/** Upload an image to the public `fabrics` storage bucket; returns its public URL. */
+/** Convert (HEIC → JPEG), shrink, and upload a photo; returns its public URL. */
 export async function uploadFabricImage(file: File, folder: string): Promise<string> {
-  if (!supabase) throw new Error('Supabase is not configured.')
   if (!isLikelyImage(file)) throw new Error('Please choose an image file.')
-
   const converted = await convertHeicIfNeeded(file)
   const ready = await compressImageFile(converted)
-  const path = `${folder.replace(/^\/+|\/+$/g, '')}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, ready, {
-    cacheControl: '3600',
-    upsert: false,
-    contentType: 'image/jpeg',
-  })
-  if (error) throw error
-
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
-  return data.publicUrl
+  return adminUpload(ready, folder.replace(/^\/+|\/+$/g, ''))
 }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useContent } from '../../context/ContentContext'
 import type { Review } from '../../data/reviews'
-import { supabase } from '../../lib/supabase'
+import { db } from '../../lib/adminApi'
 
 export function AdminReviewsPage() {
   const { reviews, refresh } = useContent()
@@ -11,20 +11,16 @@ export function AdminReviewsPage() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    if (!editing || !supabase) {
-      setError('Supabase is not configured.')
-      return
-    }
+    if (!editing) return
     const id = editing.id || `r-${Date.now()}`
     setBusy(true)
     const sortOrder = reviews.findIndex((r) => r.id === id)
-    const { error: saveError } = await supabase.from('reviews').upsert({
+    const { error: saveError } = await db.from('reviews').upsert({
       id,
       name: editing.name,
       city: editing.city,
       text: editing.text,
       sort_order: sortOrder >= 0 ? sortOrder : reviews.length,
-      updated_at: new Date().toISOString(),
     })
     setBusy(false)
     if (saveError) {
@@ -36,8 +32,8 @@ export function AdminReviewsPage() {
   }
 
   const remove = async (id: string) => {
-    if (!supabase || !window.confirm('Delete this review?')) return
-    await supabase.from('reviews').delete().eq('id', id)
+    if (!window.confirm('Delete this review?')) return
+    await db.from('reviews').delete().eq('id', id)
     await refresh()
   }
 

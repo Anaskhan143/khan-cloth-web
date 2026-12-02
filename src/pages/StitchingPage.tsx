@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { WhatsAppIcon } from '../components/Icons'
 import { PageMeta } from '../components/PageMeta'
-import { SiteFooter } from '../components/SiteFooter'
 import { SiteShell } from '../components/SiteShell'
 import { useContent } from '../context/ContentContext'
 import { shop } from '../data/shop'
@@ -94,16 +94,16 @@ export function StitchingPage() {
         description="Shalwar kameez, kurta, waistcoat and coat stitching from F-8 Markaz, Islamabad. Bring your cloth or pick ours. Free delivery all over Pakistan."
       />
       <main className="stitch-page">
-        <header className="collection-hero">
-          <p className="eyebrow">Silai · Stitching</p>
+        <header className="wrap page-head">
+          <p className="tag">Silai · Stitching</p>
           <h1>Get it stitched to your size.</h1>
-          <p className="lede">
+          <p className="muted">
             Fill this short form and send it on WhatsApp. We confirm the price and ready date, then
             stitch and deliver. {shop.deliveryNote}.
           </p>
         </header>
 
-        <div className="stitch-layout content-wrap">
+        <div className="stitch-layout wrap">
           <form
             className="stitch-form"
             onSubmit={(e) => e.preventDefault()}
@@ -269,28 +269,28 @@ export function StitchingPage() {
 
             <div className="stitch-send">
               <a
-                className="btn btn-navy"
+                className="btn btn-wa btn-lg"
                 href={whatsappUrl(message)}
                 target="_blank"
                 rel="noreferrer"
                 onClick={handleSend}
               >
-                Send on WhatsApp
+                <WhatsAppIcon /> Send on WhatsApp
               </a>
-              <p className="detail-hint">
+              <p className="muted small">
                 Nothing is charged here. We reply on WhatsApp with the price and ready date.
               </p>
             </div>
           </form>
 
           <aside className="stitch-aside" aria-label="How to measure">
-            <p className="eyebrow">How to measure</p>
+            <h3>How to measure</h3>
             <ul>
               {measuringTips.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
-            <p className="eyebrow">Visit us</p>
+            <h3>Visit us</h3>
             <p>{shop.address}</p>
             <p className="stitch-muted">{shop.hours.weekdays}</p>
             <a className="text-link" href={shop.mapsUrl} target="_blank" rel="noreferrer">
@@ -299,9 +299,6 @@ export function StitchingPage() {
           </aside>
         </div>
 
-        <div className="collection-page-foot">
-          <SiteFooter />
-        </div>
       </main>
     </SiteShell>
   )

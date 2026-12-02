@@ -2,11 +2,25 @@ import { fabrics as staticFabrics, type Fabric, type FabricColor } from '../data
 import { faqs as staticFaqs, type FaqItem } from '../data/faq'
 import { metersGuide as staticMeters, type MeterGuideItem } from '../data/metersGuide'
 import { reviews as staticReviews, type Review } from '../data/reviews'
-import { isSupabaseConfigured, supabase, type DbFabric } from './supabase'
+import { adminSeed } from './adminApi'
 
-/** Give up on a slow / unreachable database after a few seconds. */
-function timeoutSignal(ms = 5000) {
-  return AbortSignal.timeout(ms)
+export type DbFabric = {
+  id: string
+  name: string
+  category: string
+  price_per_meter: number
+  note: string
+  description: string
+  colors: unknown
+  image: string | null
+  sort_order: number
+}
+
+export type SiteContent = {
+  fabrics: Fabric[]
+  faqs: FaqItem[]
+  reviews: Review[]
+  meters: MeterGuideItem[]
 }
 
 function mapFabric(row: DbFabric): Fabric {
@@ -23,97 +37,73 @@ function mapFabric(row: DbFabric): Fabric {
   }
 }
 
-export async function fetchFabrics(): Promise<Fabric[]> {
-  if (!supabase) return staticFabrics
-  const { data, error } = await supabase
-    .from('fabrics')
-    .select('*')
-    .order('sort_order', { ascending: true })
-    .abortSignal(timeoutSignal())
-  if (error) throw error
-  return (data ?? []).map(mapFabric)
+export const staticContent: SiteContent = {
+  fabrics: staticFabrics,
+  faqs: staticFaqs,
+  reviews: staticReviews,
+  meters: staticMeters,
 }
 
-export async function fetchFaqs(): Promise<FaqItem[]> {
-  if (!supabase) return staticFaqs
-  const { data, error } = await supabase
-    .from('faqs')
-    .select('id, question, answer, sort_order')
-    .order('sort_order', { ascending: true })
-    .abortSignal(timeoutSignal())
-  if (error || !data?.length) return staticFaqs
-  return data.map(({ id, question, answer }) => ({ id, question, answer }))
+/**
+ * Loads live content from /api/content (Neon). Returns null when the database
+ * is not connected or can't be reached within a few seconds.
+ */
+export async function fetchContent(): Promise<SiteContent | null> {
+  try {
+    // Admin always wants the newest data, so skip the CDN cache there.
+    const url = window.location.pathname.startsWith('/admin')
+      ? `/api/content?fresh=${Date.now()}`
+      : '/api/content'
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
+    const data = (await res.json()) as {
+      fabrics: DbFabric[]
+      faqs: FaqItem[]
+      reviews: Array<Omit<Review, 'dummy'>>
+      meters: MeterGuideItem[]
+    }
+    return {
+      fabrics: data.fabrics.map(mapFabric),
+      // Empty tables fall back to the built-in text so the site never looks broken.
+      faqs: data.faqs.length ? data.faqs : staticFaqs,
+      reviews: data.reviews.length
+        ? data.reviews.map((r) => ({ ...r, dummy: true as const }))
+        : staticReviews,
+      meters: data.meters.length ? data.meters : staticMeters,
+    }
+  } catch {
+    return null
+  }
 }
 
-export async function fetchReviews(): Promise<Review[]> {
-  if (!supabase) return staticReviews
-  const { data, error } = await supabase
-    .from('reviews')
-    .select('id, name, city, text, sort_order')
-    .order('sort_order', { ascending: true })
-    .abortSignal(timeoutSignal())
-  if (error || !data?.length) return staticReviews
-  return data.map(({ id, name, city, text }) => ({ id, name, city, text, dummy: true as const }))
-}
-
-export async function fetchMeters(): Promise<MeterGuideItem[]> {
-  if (!supabase) return staticMeters
-  const { data, error } = await supabase
-    .from('meters_guide')
-    .select('id, label, meters, note, sort_order')
-    .order('sort_order', { ascending: true })
-    .abortSignal(timeoutSignal())
-  if (error || !data?.length) return staticMeters
-  return data.map(({ id, label, meters, note }) => ({ id, label, meters, note }))
-}
-
+/** Copies the built-in fabrics, FAQs, reviews and meters guide into the database. */
 export async function seedStarterContent() {
-  if (!supabase) throw new Error('Supabase is not configured')
-
-  const fabricRows = staticFabrics.map((f, i) => ({
-    id: f.id,
-    name: f.name,
-    category: f.category,
-    price_per_meter: f.pricePerMeter,
-    note: f.note,
-    description: f.description,
-    colors: f.colors,
-    image: f.image ?? null,
-    sort_order: i,
-  }))
-
-  const faqRows = staticFaqs.map((f, i) => ({
-    id: f.id,
-    question: f.question,
-    answer: f.answer,
-    sort_order: i,
-  }))
-
-  const reviewRows = staticReviews.map((r, i) => ({
-    id: r.id,
-    name: r.name,
-    city: r.city,
-    text: r.text,
-    sort_order: i,
-  }))
-
-  const meterRows = staticMeters.map((m, i) => ({
-    id: m.id,
-    label: m.label,
-    meters: m.meters,
-    note: m.note,
-    sort_order: i,
-  }))
-
-  const results = await Promise.all([
-    supabase.from('fabrics').upsert(fabricRows),
-    supabase.from('faqs').upsert(faqRows),
-    supabase.from('reviews').upsert(reviewRows),
-    supabase.from('meters_guide').upsert(meterRows),
-  ])
-
-  const failed = results.find((r) => r.error)
-  if (failed?.error) throw failed.error
+  await adminSeed({
+    fabrics: staticFabrics.map((f, i) => ({
+      id: f.id,
+      name: f.name,
+      category: f.category,
+      price_per_meter: f.pricePerMeter,
+      note: f.note,
+      description: f.description,
+      colors: f.colors,
+      image: f.image ?? null,
+      sort_order: i,
+    })),
+    faqs: staticFaqs.map((f, i) => ({ id: f.id, question: f.question, answer: f.answer, sort_order: i })),
+    reviews: staticReviews.map((r, i) => ({
+      id: r.id,
+      name: r.name,
+      city: r.city,
+      text: r.text,
+      sort_order: i,
+    })),
+    meters_guide: staticMeters.map((m, i) => ({
+      id: m.id,
+      label: m.label,
+      meters: m.meters,
+      note: m.note,
+      sort_order: i,
+    })),
+  })
 }
-
-export { isSupabaseConfigured }

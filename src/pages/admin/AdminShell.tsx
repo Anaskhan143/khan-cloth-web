@@ -1,9 +1,10 @@
+import '../../admin.css'
 import { Suspense } from 'react'
 import { Navigate, Outlet, Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAdminAuth, useAuth } from '../../context/AuthContext'
 
 export function AdminGuard() {
-  const { ready, session, configured } = useAuth()
+  const { ready, loggedIn } = useAdminAuth()
   const location = useLocation()
 
   if (!ready) {
@@ -14,11 +15,7 @@ export function AdminGuard() {
     )
   }
 
-  if (!configured) {
-    return <Navigate to="/admin/login" replace />
-  }
-
-  if (!session) {
+  if (!loggedIn) {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   }
 
@@ -36,7 +33,7 @@ export function AdminGuard() {
 }
 
 export function AdminShell() {
-  const { signOut, user } = useAuth()
+  const { signOut } = useAuth()
   const location = useLocation()
 
   const links = [
@@ -55,7 +52,6 @@ export function AdminShell() {
           <h1 className="admin-title">Admin</h1>
         </div>
         <div className="admin-top-actions">
-          <span className="admin-muted">{user?.email}</span>
           <Link className="admin-link" to="/" target="_blank" rel="noreferrer">
             View site
           </Link>

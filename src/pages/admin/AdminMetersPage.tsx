@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useContent } from '../../context/ContentContext'
 import type { MeterGuideItem } from '../../data/metersGuide'
-import { supabase } from '../../lib/supabase'
+import { db } from '../../lib/adminApi'
 
 export function AdminMetersPage() {
   const { meters, refresh } = useContent()
@@ -11,20 +11,16 @@ export function AdminMetersPage() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    if (!editing || !supabase) {
-      setError('Supabase is not configured.')
-      return
-    }
+    if (!editing) return
     const id = editing.id || `m-${Date.now()}`
     setBusy(true)
     const sortOrder = meters.findIndex((m) => m.id === id)
-    const { error: saveError } = await supabase.from('meters_guide').upsert({
+    const { error: saveError } = await db.from('meters_guide').upsert({
       id,
       label: editing.label,
       meters: editing.meters,
       note: editing.note,
       sort_order: sortOrder >= 0 ? sortOrder : meters.length,
-      updated_at: new Date().toISOString(),
     })
     setBusy(false)
     if (saveError) {
@@ -36,8 +32,8 @@ export function AdminMetersPage() {
   }
 
   const remove = async (id: string) => {
-    if (!supabase || !window.confirm('Delete this meters row?')) return
-    await supabase.from('meters_guide').delete().eq('id', id)
+    if (!window.confirm('Delete this meters row?')) return
+    await db.from('meters_guide').delete().eq('id', id)
     await refresh()
   }
 

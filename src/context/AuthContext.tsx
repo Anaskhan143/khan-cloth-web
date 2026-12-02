@@ -1,78 +1,69 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react'
-import type { Session, User } from '@supabase/supabase-js'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { adminLogin, adminLogout, adminStatus } from '../lib/adminApi'
 
 type AuthContextValue = {
   ready: boolean
+  /** Server has ADMIN_PASSWORD and a database connected */
   configured: boolean
-  session: Session | null
-  user: User | null
-  signIn: (email: string, password: string) => Promise<string | null>
+  loggedIn: boolean
+  signIn: (password: string) => Promise<string | null>
   signOut: () => Promise<void>
+  recheck: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(!isSupabaseConfigured)
-  const [session, setSession] = useState<Session | null>(null)
+  const [ready, setReady] = useState(false)
+  const [configured, setConfigured] = useState(false)
+  const [loggedIn, setLoggedIn] = useState(false)
 
-  useEffect(() => {
-    if (!supabase) return
-
-    let mounted = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return
-      setSession(data.session)
-      setReady(true)
-    })
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next)
-      setReady(true)
-    })
-
-    return () => {
-      mounted = false
-      sub.subscription.unsubscribe()
-    }
+  const recheck = useCallback(async () => {
+    const status = await adminStatus()
+    setConfigured(status.configured)
+    setLoggedIn(status.loggedIn)
+    setReady(true)
   }, [])
 
-  const signIn = async (email: string, password: string) => {
-    if (!supabase) return 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    return error ? error.message : null
+  const signIn = async (password: string) => {
+    const message = await adminLogin(password)
+    if (!message) setLoggedIn(true)
+    return message
   }
 
   const signOut = async () => {
-    if (!supabase) return
-    await supabase.auth.signOut()
+    await adminLogout()
+    setLoggedIn(false)
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        ready,
-        configured: isSupabaseConfigured,
-        session,
-        user: session?.user ?? null,
-        signIn,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={{ ready, configured, loggedIn, signIn, signOut, recheck }}>
       {children}
     </AuthContext.Provider>
   )
 }
 
+// eslint-disable-next-line react/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
+}
+
+/** Use on admin pages: asks the server once whether the admin is signed in. */
+// eslint-disable-next-line react/only-export-components
+export function useAdminAuth() {
+  const auth = useAuth()
+  const { ready, recheck } = auth
+  useEffect(() => {
+    if (!ready) void recheck()
+  }, [ready, recheck])
+  return auth
 }

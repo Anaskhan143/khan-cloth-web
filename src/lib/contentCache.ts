@@ -3,7 +3,7 @@ import type { FaqItem } from '../data/faq'
 import type { MeterGuideItem } from '../data/metersGuide'
 import type { Review } from '../data/reviews'
 
-const CACHE_KEY = 'kc-content-v3'
+const CACHE_KEY = 'kc-content-v4'
 
 export type CachedContent = {
   fabrics: Fabric[]

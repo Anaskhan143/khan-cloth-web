@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useContent } from '../../context/ContentContext'
 import { seedStarterContent } from '../../lib/contentApi'
-import { isSupabaseConfigured } from '../../lib/supabase'
 
 export function AdminDashboardPage() {
   const { fabrics, faqs, reviews, meters, refresh, usingLive } = useContent()
@@ -15,7 +14,7 @@ export function AdminDashboardPage() {
     try {
       await seedStarterContent()
       await refresh()
-      setMessage('Starter content loaded into Supabase.')
+      setMessage('Starter content copied into the database.')
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not seed content.')
     } finally {
@@ -29,8 +28,8 @@ export function AdminDashboardPage() {
         <h2>Dashboard</h2>
         <p className="admin-muted">
           {usingLive
-            ? 'Connected to Supabase — edits appear on the live site after save.'
-            : 'Running on local static data. Configure Supabase to enable saving.'}
+            ? 'Connected to the database — edits appear on the website after you save.'
+            : 'Database is empty or not connected — the website is showing the built-in sample catalogue. Use “Import starter content” below, then edit.'}
         </p>
       </header>
 
@@ -53,19 +52,17 @@ export function AdminDashboardPage() {
         </Link>
       </div>
 
-      {isSupabaseConfigured ? (
-        <div className="admin-card block">
-          <h3>Starter data</h3>
-          <p className="admin-muted">
-            One-click import of the current website fabrics, FAQs, reviews, and meters guide
-            into your database.
-          </p>
-          <button type="button" className="admin-btn" onClick={() => void seed()} disabled={busy}>
-            {busy ? 'Importing…' : 'Import starter content'}
-          </button>
-          {message ? <p className="admin-note">{message}</p> : null}
-        </div>
-      ) : null}
+      <div className="admin-card block">
+        <h3>Starter data</h3>
+        <p className="admin-muted">
+          One-click import of the current website fabrics, FAQs, reviews, and meters guide
+          into your database.
+        </p>
+        <button type="button" className="admin-btn" onClick={() => void seed()} disabled={busy}>
+          {busy ? 'Importing…' : 'Import starter content'}
+        </button>
+        {message ? <p className="admin-note">{message}</p> : null}
+      </div>
     </div>
   )
 }

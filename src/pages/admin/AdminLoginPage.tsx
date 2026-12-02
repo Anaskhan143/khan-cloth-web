@@ -1,17 +1,16 @@
+import '../../admin.css'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
-import { isSupabaseConfigured } from '../../lib/supabase'
+import { useAdminAuth } from '../../context/AuthContext'
 
 export function AdminLoginPage() {
-  const { signIn, session, ready, configured } = useAuth()
+  const { signIn, loggedIn, ready, configured } = useAdminAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  if (ready && session) {
+  if (ready && loggedIn) {
     return <Navigate to="/admin" replace />
   }
 
@@ -19,7 +18,7 @@ export function AdminLoginPage() {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const message = await signIn(email.trim(), password)
+    const message = await signIn(password)
     setBusy(false)
     if (message) {
       setError(message)
@@ -33,29 +32,15 @@ export function AdminLoginPage() {
       <form className="admin-card" onSubmit={onSubmit}>
         <p className="admin-kicker">Khan Cloth</p>
         <h1>Admin sign in</h1>
-        <p className="admin-muted">
-          Use the email and password from your Supabase Auth user.
-        </p>
+        <p className="admin-muted">Enter the admin password.</p>
 
-        {!configured || !isSupabaseConfigured ? (
+        {ready && !configured ? (
           <div className="admin-alert">
-            Supabase is not configured yet. Add <code>VITE_SUPABASE_URL</code> and{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env</code>, then restart the
-            dev server. See <code>supabase/schema.sql</code> and README.
+            Admin is not set up yet. In Vercel, connect a <strong>Neon</strong> database and add
+            an <code>ADMIN_PASSWORD</code> environment variable, then redeploy. (Admin only works
+            on the deployed site, not in <code>npm run dev</code>.)
           </div>
         ) : null}
-
-        <label className="admin-field">
-          <span>Username (email)</span>
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            disabled={!configured}
-          />
-        </label>
 
         <label className="admin-field">
           <span>Password</span>
@@ -65,13 +50,13 @@ export function AdminLoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            disabled={!configured}
+            autoFocus
           />
         </label>
 
         {error ? <p className="admin-error">{error}</p> : null}
 
-        <button type="submit" className="admin-btn" disabled={busy || !configured}>
+        <button type="submit" className="admin-btn" disabled={busy || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
 

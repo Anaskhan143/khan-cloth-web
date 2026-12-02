@@ -10,7 +10,7 @@ import {
   SHOP_NAME,
   escapeHtml,
   originOf,
-  selectFabrics,
+  selectFabric,
 } from './_shared.js'
 
 let cachedShell: string | null = null
@@ -35,14 +35,11 @@ export async function GET(request: Request) {
   const id = (url.searchParams.get('id') ?? '').trim()
   const origin = originOf(request)
 
-  const [shell, rows] = await Promise.all([
+  const [shell, fabric] = await Promise.all([
     loadShell(origin),
-    /^[a-z0-9-]+$/i.test(id)
-      ? selectFabrics(`id=eq.${encodeURIComponent(id)}&select=*&limit=1`)
-      : Promise.resolve([]),
+    /^[a-z0-9-]+$/i.test(id) ? selectFabric(id) : Promise.resolve(null),
   ])
 
-  const fabric = rows[0]
   let html = shell
 
   if (fabric) {

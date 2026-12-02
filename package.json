@@ -10,8 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.117.2",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/blob": "^2.9.0",
     "heic-to": "^1.5.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

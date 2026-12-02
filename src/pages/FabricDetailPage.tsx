@@ -1,262 +1,205 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { FabricCard } from '../components/FabricCard'
 import { FabricPhoto } from '../components/FabricPhoto'
+import { WhatsAppIcon } from '../components/Icons'
 import { PageMeta } from '../components/PageMeta'
-import { SiteFooter } from '../components/SiteFooter'
 import { SiteShell } from '../components/SiteShell'
 import { useContent } from '../context/ContentContext'
+import type { Fabric } from '../data/fabrics'
 import { shop } from '../data/shop'
-import { formatMoney } from '../lib/money'
-import { fabricImageSrc } from '../lib/images'
 import { isGarment, priceUnit, stockLabel } from '../lib/fabricsUi'
+import { formatMoney } from '../lib/money'
 import { fabricOrderMessage, garmentOrderMessage, whatsappUrl } from '../lib/whatsapp'
 
-/** "3.5 – 4 m" → "4": use the upper end of a guide range. */
-function suggestedMeters(range: string) {
+/** "3.5 – 4 m" → 4: use the upper end of a guide range. */
+function upperMeters(range: string) {
   const nums = range.match(/\d+(\.\d+)?/g)
-  return nums?.length ? nums[nums.length - 1] : '4'
-}
-
-function prefetchImage(url?: string) {
-  if (!url) return
-  const src = fabricImageSrc(url, 1400)
-  if (!src) return
-  const img = new Image()
-  img.decoding = 'async'
-  img.src = src
+  return nums?.length ? Number(nums[nums.length - 1]) : 4
 }
 
 export function FabricDetailPage() {
   const { fabricId } = useParams<{ fabricId: string }>()
-  const { getFabricById, meters, ready } = useContent()
+  const { getFabricById, ready } = useContent()
   const fabric = fabricId ? getFabricById(fabricId) : undefined
-  const [colorId, setColorId] = useState(fabric?.colors[0]?.id ?? '')
-  const [metersValue, setMeters] = useState('4')
-  const metersGuide = meters
 
-  useEffect(() => {
-    setColorId(fabric?.colors[0]?.id ?? '')
-    setMeters('4')
-  }, [fabric?.id, fabric?.colors])
+  if (ready && !fabric) return <Navigate to="/" replace />
 
-  useEffect(() => {
-    fabric?.colors.forEach((color) => prefetchImage(color.image))
-    prefetchImage(fabric?.image)
-  }, [fabric])
-
-  if (ready && !fabric) {
-    return <Navigate to="/collection" replace />
-  }
-
-  if (!fabric) {
-    return (
-      <SiteShell active="collection">
-        <PageMeta title="Fabric" />
-        <main className="detail-page">
-          <div className="detail-stage">
-            <div className="detail-cloth skeleton-block" />
-            <div className="detail-panel">
-              <div className="skeleton-line wide" />
-              <div className="skeleton-line" />
-              <div className="skeleton-line short" />
-            </div>
+  return (
+    <SiteShell active="fabrics">
+      {fabric ? (
+        // key: reset colour / metres when moving to another fabric
+        <FabricView key={fabric.id} fabric={fabric} />
+      ) : (
+        <main className="wrap pd">
+          <PageMeta title="Fabric" />
+          <div className="pd-grid">
+            <div className="pd-main skeleton" />
+            <div className="skeleton" style={{ minHeight: 320 }} />
           </div>
         </main>
-      </SiteShell>
-    )
-  }
+      )}
+    </SiteShell>
+  )
+}
 
+function FabricView({ fabric }: { fabric: Fabric }) {
+  const { fabrics, meters: guide } = useContent()
+  const [colorId, setColorId] = useState(fabric.colors[0]?.id ?? '')
+  const [meters, setMeters] = useState(4)
+
+  const garment = isGarment(fabric)
+  const unit = priceUnit(fabric)
   const selected = fabric.colors.find((c) => c.id === colorId) ?? fabric.colors[0]
-  const parsedMeters = Number.parseFloat(metersValue)
-  const metersNumber = parsedMeters > 0 && parsedMeters <= 50 ? parsedMeters : undefined
+  const photo = selected?.image || fabric.image
+  const total = meters * fabric.pricePerMeter
+
+  const orderHref = whatsappUrl(
+    garment
+      ? garmentOrderMessage(fabric.name, fabric.category, fabric.pricePerMeter, selected?.name)
+      : fabricOrderMessage(fabric.name, fabric.pricePerMeter, selected?.name, meters),
+  )
   const stitchHref = `/stitching?fabric=${encodeURIComponent(fabric.id)}${
     selected ? `&colour=${encodeURIComponent(selected.name)}` : ''
   }`
-  const garment = isGarment(fabric)
-  const unit = priceUnit(fabric)
-  const orderHref = whatsappUrl(
-    garment
-      ? garmentOrderMessage(
-          fabric.name,
-          fabric.category,
-          fabric.pricePerMeter,
-          selected?.name,
-        )
-      : fabricOrderMessage(fabric.name, fabric.pricePerMeter, selected?.name, metersNumber),
-  )
-  const orderLabel = garment
-    ? `Order ${selected?.name ?? fabric.name}`
-    : selected?.name
-      ? `Order ${selected.name} · ${metersValue}m`
-      : 'Order on WhatsApp'
-  const heroImage = selected?.image || fabric.image
+
+  const related = fabrics
+    .filter((f) => f.id !== fabric.id && isGarment(f) === garment)
+    .slice(0, 4)
+
+  const changeMeters = (next: number) =>
+    setMeters(Math.min(20, Math.max(0.5, Math.round(next * 2) / 2)))
 
   return (
-    <SiteShell active="collection">
+    <main className="wrap pd">
       <PageMeta
         title={fabric.name}
         description={`${fabric.name} — ${fabric.note || fabric.category}. ${formatMoney(fabric.pricePerMeter)} / ${unit}. Free delivery across Pakistan.`}
-        image={heroImage}
+        image={photo}
       />
-      <main className="detail-page">
-        <div className="detail-stage">
-          <div
-            className="detail-cloth"
-            style={heroImage ? undefined : { background: selected?.swatch }}
-            key={selected?.id}
-          >
-            {heroImage ? (
+      <Link className="back" to="/#fabrics">
+        ← All fabrics
+      </Link>
+
+      <div className="pd-grid">
+        <div>
+          <div className="pd-main" style={photo ? undefined : { background: selected?.swatch }}>
+            {photo ? (
               <FabricPhoto
-                src={heroImage}
-                alt={`${fabric.name} — ${selected?.name ?? 'colour sample'}`}
-                width={1400}
+                key={photo}
+                src={photo}
+                alt={`${fabric.name}${selected ? ` — ${selected.name}` : ''}`}
+                width={1200}
                 eager
-                className="detail-cloth-img"
               />
             ) : (
-              <span className="detail-photo-badge">Sample swatch · real photo soon</span>
+              <span className="pd-sample">Colour sample · real photo coming soon</span>
             )}
-            <span className="detail-cloth-grain" />
-            <span className="detail-cloth-sheen" />
           </div>
+        </div>
 
-          <div className="detail-panel">
-            <Link className="detail-back" to="/collection">
-              ← Collection
-            </Link>
+        <div className="pd-info">
+          <p className="tag">{fabric.category}</p>
+          <h1>{fabric.name}</h1>
+          <p className="pd-price">
+            {formatMoney(fabric.pricePerMeter)} <span>/ {unit}</span>
+          </p>
+          {fabric.note ? <p className="muted">{fabric.note}</p> : null}
 
-            <p className="eyebrow">{fabric.category}</p>
-            <h1 className="detail-title">{fabric.name}</h1>
-            <p className="detail-price">
-              {formatMoney(fabric.pricePerMeter)} / {unit}
-            </p>
-            <p className="detail-note">{fabric.note}</p>
-            <p className="detail-desc">{fabric.description}</p>
-
-            <div className="detail-colors">
-              <div className="detail-colors-head">
-                <p className="visit-label">Colours</p>
-                <p className="detail-color-active">
-                  {selected?.name}
-                  {selected ? (
-                    <span className={`stock-pill stock-${selected.stock}`}>
-                      {stockLabel(selected.stock)}
-                    </span>
-                  ) : null}
-                </p>
+          {fabric.colors.length ? (
+            <div className="pd-block">
+              <p className="label">
+                Colour: <strong>{selected?.name}</strong>
+                {selected ? (
+                  <span className={`stock stock-${selected.stock}`}>{stockLabel(selected.stock)}</span>
+                ) : null}
+              </p>
+              <div className="swatches" role="radiogroup" aria-label="Colour">
+                {fabric.colors.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={c.id === selected?.id}
+                    aria-label={c.name}
+                    title={c.name}
+                    className={c.id === selected?.id ? 'is-active' : undefined}
+                    style={c.image ? undefined : { background: c.swatch }}
+                    onClick={() => setColorId(c.id)}
+                  >
+                    {c.image ? <FabricPhoto src={c.image} alt="" width={120} /> : null}
+                  </button>
+                ))}
               </div>
-
-              <ul className="detail-color-list" role="listbox" aria-label="Available colours">
-                {fabric.colors.map((color) => {
-                  const active = color.id === selected?.id
-                  return (
-                    <li key={color.id}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        className={`detail-color-chip${active ? ' is-active' : ''}`}
-                        onClick={() => setColorId(color.id)}
-                        onPointerEnter={() => prefetchImage(color.image)}
-                        onFocus={() => prefetchImage(color.image)}
-                      >
-                        <span
-                          className="detail-color-swatch"
-                          style={color.image ? undefined : { background: color.swatch }}
-                          aria-hidden
-                        >
-                          {color.image ? (
-                            <FabricPhoto
-                              src={color.image}
-                              alt=""
-                              width={160}
-                              className="detail-color-swatch-img"
-                            />
-                          ) : null}
-                          <span className="fabric-grain" />
-                        </span>
-                        <span className="detail-color-meta">
-                          <span className="detail-color-name">{color.name}</span>
-                          <span className={`stock-text stock-${color.stock}`}>
-                            {stockLabel(color.stock)}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
             </div>
+          ) : null}
 
-            {garment ? (
-            <p className="detail-hint">
-              Made to measure in F-8 — share size on WhatsApp, or visit for a fitting.
+          {garment ? (
+            <p className="pd-block muted">
+              Size: visit our F-8 shop for measurements, or share your measurements on WhatsApp.
             </p>
-            ) : (
-            <div className="detail-meters">
-              <label htmlFor="meters-input" className="visit-label">
-                How many meters?
-              </label>
-              <div className="detail-meters-row">
-                <input
-                  id="meters-input"
-                  type="number"
-                  min={1}
-                  max={20}
-                  step={0.5}
-                  value={metersValue}
-                  onChange={(e) => setMeters(e.target.value)}
-                />
-                <div className="detail-meters-hints">
-                  {metersGuide.slice(0, 2).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      className="meters-hint"
-                      onClick={() => setMeters(suggestedMeters(g.meters))}
-                    >
-                      {g.label}: {g.meters}
-                    </button>
-                  ))}
-                </div>
+          ) : (
+            <div className="pd-block">
+              <p className="label">How many metres?</p>
+              <div className="stepper">
+                <button type="button" aria-label="Less" onClick={() => changeMeters(meters - 0.5)}>
+                  −
+                </button>
+                <output aria-live="polite">{meters} m</output>
+                <button type="button" aria-label="More" onClick={() => changeMeters(meters + 0.5)}>
+                  +
+                </button>
               </div>
-              {metersNumber ? (
-                <p className="detail-estimate">
-                  Estimated total: <strong>{formatMoney(metersNumber * fabric.pricePerMeter)}</strong>
-                  <span>
-                    {metersNumber} m × {formatMoney(fabric.pricePerMeter)} · free delivery · we
-                    confirm before cutting
-                  </span>
-                </p>
-              ) : null}
+              <div className="quick">
+                {guide.slice(0, 3).map((g) => (
+                  <button key={g.id} type="button" onClick={() => changeMeters(upperMeters(g.meters))}>
+                    {g.label}: {g.meters}
+                  </button>
+                ))}
+              </div>
+              <p className="total">
+                Total about <strong>{formatMoney(total)}</strong>
+                <span>Free delivery · we confirm before cutting</span>
+              </p>
             </div>
-            )}
+          )}
 
-            <div className="detail-actions">
-              <a className="btn btn-navy" href={orderHref} target="_blank" rel="noreferrer">
-                {orderLabel}
-              </a>
-              <Link className="btn btn-ghost" to="/collection">
-                More fabrics
-              </Link>
-            </div>
-
+          <div className="pd-actions">
+            <a className="btn btn-wa btn-lg" href={orderHref} target="_blank" rel="noreferrer">
+              <WhatsAppIcon /> Order on WhatsApp
+            </a>
             {garment ? null : (
-              <Link className="detail-stitch-link" to={stitchHref}>
-                Want this stitched too? Start a stitching order →
+              <Link className="btn btn-light btn-lg" to={stitchHref}>
+                ✂ Buy &amp; get it stitched
               </Link>
             )}
-
-            <p className="detail-hint">
-              {shop.payment.note} {shop.deliveryTiming}.
-            </p>
           </div>
-        </div>
 
-        <div className="collection-page-foot">
-          <SiteFooter />
+          <ul className="facts">
+            <li>🚚 {shop.deliveryNote} — {shop.deliveryTiming.toLowerCase()}</li>
+            <li>💳 {shop.payment.methods.join(', ')}</li>
+            <li>✂ Cut fabric is made to order — we confirm colour &amp; metres first</li>
+          </ul>
+
+          {fabric.description ? (
+            <div className="pd-block">
+              <p className="label">About this fabric</p>
+              <p className="muted">{fabric.description}</p>
+            </div>
+          ) : null}
         </div>
-      </main>
-    </SiteShell>
+      </div>
+
+      {related.length ? (
+        <section className="sec sec-tight">
+          <h2>You may also like</h2>
+          <div className="grid">
+            {related.map((f) => (
+              <FabricCard key={f.id} fabric={f} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </main>
   )
 }

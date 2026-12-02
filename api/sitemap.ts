@@ -2,16 +2,15 @@ import { originOf, selectFabrics } from './_shared.js'
 
 export async function GET(request: Request) {
   const origin = originOf(request)
-  const rows = await selectFabrics('select=id,updated_at&order=sort_order.asc')
+  const rows = await selectFabrics()
 
   const urls = [
     { loc: `${origin}/`, priority: '1.0' },
-    { loc: `${origin}/collection`, priority: '0.9' },
     { loc: `${origin}/stitching`, priority: '0.9' },
     ...rows.map((row) => ({
       loc: `${origin}/collection/${row.id}`,
       priority: '0.7',
-      lastmod: row.updated_at?.slice(0, 10),
+      lastmod: row.updated_at ? new Date(row.updated_at).toISOString().slice(0, 10) : undefined,
     })),
   ]
 

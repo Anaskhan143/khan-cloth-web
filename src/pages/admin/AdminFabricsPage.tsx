@@ -4,7 +4,7 @@ import { useContent } from '../../context/ContentContext'
 import type { Fabric, FabricCategory, FabricColor, StockStatus } from '../../data/fabrics'
 import { fabricCategories, filterFabrics } from '../../lib/fabricsUi'
 import { uploadFabricImage } from '../../lib/storage'
-import { supabase } from '../../lib/supabase'
+import { db } from '../../lib/adminApi'
 
 const categories: FabricCategory[] = [
   'Lawn',
@@ -138,10 +138,7 @@ export function AdminFabricsPage() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    if (!editing || !supabase) {
-      setError('Supabase is not configured.')
-      return
-    }
+    if (!editing) return
 
     const id = editing.id || slugify(editing.name)
     if (!id || !editing.name) {
@@ -173,7 +170,7 @@ export function AdminFabricsPage() {
     setBusy(true)
     setError(null)
     const sortOrder = fabrics.findIndex((f) => f.id === id)
-    const { error: saveError } = await supabase.from('fabrics').upsert({
+    const { error: saveError } = await db.from('fabrics').upsert({
       id,
       name: editing.name.trim(),
       category: editing.category,
@@ -183,7 +180,6 @@ export function AdminFabricsPage() {
       colors,
       image: editing.image ?? null,
       sort_order: sortOrder >= 0 ? sortOrder : fabrics.length,
-      updated_at: new Date().toISOString(),
     })
     setBusy(false)
 
@@ -197,9 +193,8 @@ export function AdminFabricsPage() {
   }
 
   const remove = async (id: string) => {
-    if (!supabase) return
     if (!window.confirm('Delete this collection?')) return
-    const { error: delError } = await supabase.from('fabrics').delete().eq('id', id)
+    const { error: delError } = await db.from('fabrics').delete().eq('id', id)
     if (delError) {
       setError(delError.message)
       return
