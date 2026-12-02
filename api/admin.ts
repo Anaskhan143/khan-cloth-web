@@ -27,6 +27,19 @@ const TABLES = {
 
 type Table = keyof typeof TABLES
 
+/**
+ * Vercel names the Blob token BLOB_READ_WRITE_TOKEN by default, but adds a
+ * prefix if one was chosen when connecting the store — so look for any
+ * variable that holds a Blob read-write token.
+ */
+function blobToken() {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value && key.endsWith('READ_WRITE_TOKEN') && value.startsWith('vercel_blob_rw_')) return value
+  }
+  return ''
+}
+
 function password() {
   return process.env.ADMIN_PASSWORD ?? ''
 }
@@ -81,7 +94,11 @@ async function upsert(table: Table, row: Record<string, unknown>) {
 }
 
 export async function GET(request: Request) {
-  return json({ loggedIn: isLoggedIn(request), configured: Boolean(password() && db()) })
+  return json({
+    loggedIn: isLoggedIn(request),
+    configured: Boolean(password() && db()),
+    photos: Boolean(blobToken()),
+  })
 }
 
 export async function POST(request: Request) {
@@ -90,7 +107,8 @@ export async function POST(request: Request) {
   // ——— Image upload (raw body) ———
   if (url.searchParams.get('action') === 'upload') {
     if (!isLoggedIn(request)) return json({ error: 'Please sign in again.' }, { status: 401 })
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    const token = blobToken()
+    if (!token) {
       return json({ error: 'Photo storage is not connected (Vercel Blob).' }, { status: 503 })
     }
     const folder = (url.searchParams.get('folder') ?? 'misc').replace(/[^a-z0-9/_-]/gi, '').slice(0, 80)
@@ -101,6 +119,7 @@ export async function POST(request: Request) {
       access: 'public',
       contentType: 'image/jpeg',
       addRandomSuffix: true,
+      token,
     })
     return json({ url: blob.url })
   }
