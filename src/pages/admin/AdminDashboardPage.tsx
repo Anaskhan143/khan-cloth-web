@@ -1,13 +1,55 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useContent } from '../../context/ContentContext'
+import { cleanupPhotos, storageInfo, type StorageInfo } from '../../lib/adminApi'
 import { seedStarterContent } from '../../lib/contentApi'
 import { importOldSupabase, oldSupabaseAvailable } from '../../lib/importOldSupabase'
+
+function mb(bytes: number) {
+  return bytes >= 1024 ** 3
+    ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
+    : `${(bytes / 1024 ** 2).toFixed(1)} MB`
+}
 
 export function AdminDashboardPage() {
   const { fabrics, faqs, reviews, meters, refresh, usingLive } = useContent()
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [storage, setStorage] = useState<StorageInfo | null>(null)
+  const [storageError, setStorageError] = useState<string | null>(null)
+
+  const loadStorage = useCallback(async () => {
+    try {
+      setStorage(await storageInfo())
+      setStorageError(null)
+    } catch (err) {
+      setStorageError(err instanceof Error ? err.message : 'Could not read photo storage.')
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadStorage()
+  }, [loadStorage])
+
+  const cleanup = async () => {
+    if (!storage?.unused) return
+    if (
+      !window.confirm(
+        `Permanently delete ${storage.unused} photo file(s) (${mb(storage.unusedBytes)}) that no fabric uses? This cannot be undone.`,
+      )
+    )
+      return
+    setBusy(true)
+    try {
+      const result = await cleanupPhotos()
+      setMessage(`Deleted ${result.deleted} unused photo(s), freed ${mb(result.freedBytes)}.`)
+      await loadStorage()
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Clean-up failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const seed = async () => {
     setBusy(true)
@@ -31,6 +73,7 @@ export function AdminDashboardPage() {
       const result = await importOldSupabase(setMessage)
       await refresh()
       setMessage(`Done — ${result.fabrics} fabrics and ${result.photos} photos copied.`)
+      await loadStorage()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Import failed.')
     } finally {
@@ -69,6 +112,41 @@ export function AdminDashboardPage() {
       </div>
 
       {message ? <p className="admin-note">{message}</p> : null}
+
+      <div className="admin-card block">
+        <h3>Photo storage</h3>
+        {storage ? (
+          <>
+            <p className="admin-muted">
+              {mb(storage.bytes)} of {mb(storage.limitBytes)} free space used · {storage.files}{' '}
+              photo file(s)
+            </p>
+            <div className="admin-meter" aria-hidden>
+              <span style={{ width: `${Math.min(100, (storage.bytes / storage.limitBytes) * 100)}%` }} />
+            </div>
+            {storage.unused ? (
+              <>
+                <p className="admin-muted">
+                  {storage.unused} photo file(s) ({mb(storage.unusedBytes)}) are not used by any
+                  fabric — left over from deleted or replaced photos.
+                </p>
+                <button
+                  type="button"
+                  className="admin-btn"
+                  onClick={() => void cleanup()}
+                  disabled={busy}
+                >
+                  Delete unused photos
+                </button>
+              </>
+            ) : (
+              <p className="admin-muted">No unused photos — nothing to clean up.</p>
+            )}
+          </>
+        ) : (
+          <p className="admin-muted">{storageError ?? 'Checking…'}</p>
+        )}
+      </div>
 
       {oldSupabaseAvailable ? (
         <div className="admin-card block">

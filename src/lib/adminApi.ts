@@ -67,3 +67,43 @@ export async function adminUpload(file: Blob, folder: string): Promise<string> {
   if (!res.ok || !data.url) throw new Error(data.error ?? 'Upload failed.')
   return data.url
 }
+
+async function postData<T>(body: unknown): Promise<T> {
+  const res = await fetch('/api/admin', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  })
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string }
+  if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status}).`)
+  return data
+}
+
+/** Deletes photo files that no fabric uses any more (the server double-checks). */
+export async function deletePhotoFiles(urls: Array<string | undefined | null>) {
+  const list = urls.filter((u): u is string => Boolean(u))
+  if (!list.length) return 0
+  try {
+    const { deleted } = await postData<{ deleted: number }>({ action: 'delete-photos', urls: list })
+    return deleted
+  } catch {
+    return 0 // a leftover file is harmless; "Clean up" on the dashboard catches it later
+  }
+}
+
+export type StorageInfo = {
+  bytes: number
+  files: number
+  unused: number
+  unusedBytes: number
+  limitBytes: number
+}
+
+export function storageInfo() {
+  return postData<StorageInfo>({ action: 'storage' })
+}
+
+export function cleanupPhotos() {
+  return postData<{ deleted: number; freedBytes: number }>({ action: 'cleanup' })
+}

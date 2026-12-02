@@ -549,3 +549,18 @@
   }
 }
 
+
+.admin-meter {
+  height: 10px;
+  margin: 0.5rem 0 1rem;
+  border-radius: 999px;
+  background: var(--stone);
+  overflow: hidden;
+}
+
+.admin-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--navy);
+}

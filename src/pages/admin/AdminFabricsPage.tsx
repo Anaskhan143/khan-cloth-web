@@ -1,10 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useContent } from '../../context/ContentContext'
 import type { Fabric, FabricCategory, FabricColor, StockStatus } from '../../data/fabrics'
 import { fabricCategories, filterFabrics } from '../../lib/fabricsUi'
 import { uploadFabricImage } from '../../lib/storage'
-import { db } from '../../lib/adminApi'
+import { db, deletePhotoFiles } from '../../lib/adminApi'
 
 const categories: FabricCategory[] = [
   'Lawn',
@@ -43,6 +43,12 @@ const emptyFabric = (): Fabric => ({
   dummy: true,
 })
 
+/** Cover + colour photo URLs of a fabric. */
+function photoUrls(fabric: Pick<Fabric, 'image' | 'colors'> | null | undefined) {
+  if (!fabric) return []
+  return [fabric.image, ...fabric.colors.map((c) => c.image)].filter((u): u is string => Boolean(u))
+}
+
 function slugify(value: string) {
   return value
     .toLowerCase()
@@ -65,12 +71,24 @@ export function AdminFabricsPage() {
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name))
   }, [fabrics, query, category])
 
+  // Every photo uploaded while this editor is open (including ones later replaced).
+  const uploadedRef = useRef<string[]>([])
+
+  /** Close the editor; photos uploaded in it but never saved are deleted. */
+  const closeEditor = () => {
+    void deletePhotoFiles(uploadedRef.current)
+    uploadedRef.current = []
+    setEditing(null)
+  }
+
   const startCreate = () => {
+    uploadedRef.current = []
     setEditing(emptyFabric())
     setError(null)
   }
 
   const startEdit = (fabric: Fabric) => {
+    uploadedRef.current = []
     setEditing({
       ...fabric,
       colors: fabric.colors.length ? fabric.colors.map((c) => ({ ...c })) : [emptyColor()],
@@ -107,6 +125,7 @@ export function AdminFabricsPage() {
     setError(null)
     try {
       const url = await uploadFabricImage(file, folder)
+      uploadedRef.current.push(url)
       setEditing((prev) => (prev ? { ...prev, image: url } : prev))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cover upload failed.')
@@ -124,6 +143,7 @@ export function AdminFabricsPage() {
     setError(null)
     try {
       const url = await uploadFabricImage(file, `colors/${fabricKey}/${colorKey}`)
+      uploadedRef.current.push(url)
       setEditing((prev) => {
         if (!prev) return prev
         const colors = prev.colors.map((c, i) => (i === index ? { ...c, image: url } : c))
@@ -188,16 +208,27 @@ export function AdminFabricsPage() {
       return
     }
 
+    // Old photos that were removed or replaced, and unused uploads, are deleted for good.
+    // (The server keeps any file a fabric still shows.)
+    void deletePhotoFiles([...photoUrls(fabrics.find((f) => f.id === id)), ...uploadedRef.current])
+    uploadedRef.current = []
     setEditing(null)
     await refresh()
   }
 
-  const remove = async (id: string) => {
-    if (!window.confirm('Delete this collection?')) return
-    const { error: delError } = await db.from('fabrics').delete().eq('id', id)
+  const remove = async (fabric: Fabric) => {
+    const photos = photoUrls(fabric)
+    const note = photos.length ? ` Its ${photos.length} photo(s) will also be deleted permanently.` : ''
+    if (!window.confirm(`Delete “${fabric.name}”?${note} This cannot be undone.`)) return
+    const { error: delError } = await db.from('fabrics').delete().eq('id', fabric.id)
     if (delError) {
       setError(delError.message)
       return
+    }
+    await deletePhotoFiles(photos)
+    if (editing?.id === fabric.id) {
+      uploadedRef.current = []
+      setEditing(null)
     }
     await refresh()
   }
@@ -332,7 +363,7 @@ export function AdminFabricsPage() {
                       setEditing((prev) => (prev ? { ...prev, image: undefined } : prev))
                     }
                   >
-                    Remove cover
+                    Delete cover photo
                   </button>
                 ) : null}
               </div>
@@ -378,7 +409,7 @@ export function AdminFabricsPage() {
                         className="admin-link-btn danger"
                         onClick={() => updateColor(index, { image: undefined })}
                       >
-                        Remove photo
+                        Delete photo
                       </button>
                     ) : null}
                   </div>
@@ -446,7 +477,8 @@ export function AdminFabricsPage() {
             <button type="submit" className="admin-btn" disabled={busy || uploading !== null}>
               {busy ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className="admin-btn ghost" onClick={() => setEditing(null)}>
+            <span className="admin-hint">Deleted or replaced photos are removed from storage when you save.</span>
+            <button type="button" className="admin-btn ghost" onClick={closeEditor}>
               Cancel
             </button>
           </div>
@@ -499,7 +531,7 @@ export function AdminFabricsPage() {
                   <button
                     type="button"
                     className="admin-link-btn danger"
-                    onClick={() => void remove(fabric.id)}
+                    onClick={() => void remove(fabric)}
                   >
                     Delete
                   </button>

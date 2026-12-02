@@ -9,10 +9,13 @@
  *   POST /api/admin { action: 'upsert', table, row }
  *   POST /api/admin { action: 'delete', table, id }
  *   POST /api/admin { action: 'seed', rows: { fabrics, faqs, reviews, meters_guide } }
+ *   POST /api/admin { action: 'delete-photos', urls }   → deletes files no fabric uses any more
+ *   POST /api/admin { action: 'storage' }               → { bytes, files, unused, unusedBytes }
+ *   POST /api/admin { action: 'cleanup' }               → deletes every unused photo file
  *   POST /api/admin?action=upload&folder=x   (body: image/jpeg) → { url }
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { put } from '@vercel/blob'
+import { del, list, put } from '@vercel/blob'
 import { db, ensureSchema, json } from './_shared.js'
 
 const COOKIE = 'kc_admin'
@@ -76,6 +79,52 @@ function sessionCookie(request: Request, value: string, maxAge: number) {
 
 function isTable(value: unknown): value is Table {
   return typeof value === 'string' && value in TABLES
+}
+
+const BLOB_HOST = '.blob.vercel-storage.com'
+const FREE_BYTES = 1024 ** 3
+
+function isBlobUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    return new URL(value).hostname.endsWith(BLOB_HOST)
+  } catch {
+    return false
+  }
+}
+
+/** Every photo URL a fabric row still points to. */
+async function usedPhotoUrls() {
+  const rows = (await db()!.query('select image, colors from fabrics')) as Array<{
+    image: string | null
+    colors: Array<{ image?: string }> | null
+  }>
+  const used = new Set<string>()
+  for (const row of rows) {
+    if (row.image) used.add(row.image)
+    for (const c of row.colors ?? []) if (c.image) used.add(c.image)
+  }
+  return used
+}
+
+async function allPhotoFiles() {
+  const files: Array<{ url: string; size: number }> = []
+  let cursor: string | undefined
+  do {
+    const page = await list({ prefix: 'fabrics/', cursor, limit: 1000, token: blobToken() || undefined })
+    files.push(...page.blobs.map((b) => ({ url: b.url, size: b.size })))
+    cursor = page.hasMore ? page.cursor : undefined
+  } while (cursor)
+  return files
+}
+
+async function deletePhotos(urls: string[]) {
+  const unique = [...new Set(urls)].filter(isBlobUrl)
+  if (!unique.length) return 0
+  for (let i = 0; i < unique.length; i += 100) {
+    await del(unique.slice(i, i + 100), { token: blobToken() || undefined })
+  }
+  return unique.length
 }
 
 async function upsert(table: Table, row: Record<string, unknown>) {
@@ -172,6 +221,31 @@ export async function POST(request: Request) {
     if (body.action === 'delete' && isTable(body.table) && typeof body.id === 'string') {
       await sql.query(`delete from ${body.table} where id = $1`, [body.id])
       return json({ ok: true })
+    }
+
+    if (body.action === 'delete-photos' && Array.isArray(body.urls)) {
+      if (!blobConnected()) return json({ deleted: 0 })
+      // Never delete a file that any fabric still shows.
+      const used = await usedPhotoUrls()
+      const deleted = await deletePhotos(body.urls.filter((u) => isBlobUrl(u) && !used.has(u)))
+      return json({ deleted })
+    }
+
+    if (body.action === 'storage' || body.action === 'cleanup') {
+      if (!blobConnected()) return json({ error: 'Photo storage is not connected.' }, { status: 503 })
+      const [files, used] = await Promise.all([allPhotoFiles(), usedPhotoUrls()])
+      const unused = files.filter((f) => !used.has(f.url))
+      if (body.action === 'cleanup') {
+        const deleted = await deletePhotos(unused.map((f) => f.url))
+        return json({ deleted, freedBytes: unused.reduce((n, f) => n + f.size, 0) })
+      }
+      return json({
+        bytes: files.reduce((n, f) => n + f.size, 0),
+        files: files.length,
+        unused: unused.length,
+        unusedBytes: unused.reduce((n, f) => n + f.size, 0),
+        limitBytes: FREE_BYTES,
+      })
     }
 
     if (body.action === 'seed' && body.rows && typeof body.rows === 'object') {
