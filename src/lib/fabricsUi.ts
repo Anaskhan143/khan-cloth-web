@@ -10,7 +10,26 @@ export const fabricCategories: Array<FabricCategory | 'All'> = [
   'Winter',
   'Satin',
   'Occasion',
+  'Shalwar Kameez',
+  'Waistcoat',
+  'Coat',
 ]
+
+export const garmentCategories: FabricCategory[] = ['Shalwar Kameez', 'Waistcoat', 'Coat']
+
+export function isGarment(fabric: Pick<Fabric, 'category'>) {
+  return garmentCategories.includes(fabric.category)
+}
+
+export function priceUnit(fabric: Pick<Fabric, 'category'>) {
+  return isGarment(fabric) ? 'piece' : 'metre'
+}
+
+export function isCategoryOption(
+  value: string,
+): value is FabricCategory | 'All' {
+  return fabricCategories.includes(value as FabricCategory | 'All')
+}
 
 export function filterFabrics(
   items: Fabric[],

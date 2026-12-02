@@ -39,6 +39,6 @@ export const faqs: FaqItem[] = [
     id: 'stitching',
     question: 'Do you stitch online orders?',
     answer:
-      'Yes. Visit our F-8 Markaz shop for measurements, or send your measurements on WhatsApp — we stitch shalwar kameez and deliver across Pakistan.',
+      'Yes. Use the Stitching page: visit our F-8 Markaz shop for measurements, send a suit that fits you, or type your sizes — we stitch and deliver across Pakistan.',
   },
 ]

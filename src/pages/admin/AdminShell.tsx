@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Navigate, Outlet, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
@@ -21,7 +22,17 @@ export function AdminGuard() {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   }
 
-  return <Outlet />
+  return (
+    <Suspense
+      fallback={
+        <div className="admin-shell">
+          <p className="admin-muted">Loading admin…</p>
+        </div>
+      }
+    >
+      <Outlet />
+    </Suspense>
+  )
 }
 
 export function AdminShell() {
@@ -68,7 +79,9 @@ export function AdminShell() {
       </nav>
 
       <main className="admin-main">
-        <Outlet />
+        <Suspense fallback={<p className="admin-muted">Loading…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

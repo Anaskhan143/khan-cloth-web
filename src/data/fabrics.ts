@@ -18,6 +18,9 @@ export type FabricCategory =
   | 'Winter'
   | 'Satin'
   | 'Occasion'
+  | 'Shalwar Kameez'
+  | 'Waistcoat'
+  | 'Coat'
 
 export type Fabric = {
   id: string
@@ -318,6 +321,96 @@ export const fabrics: Fabric[] = [
         id: 'mustard',
         name: 'Mustard',
         swatch: 'linear-gradient(145deg, #d4b060 0%, #b89040 55%, #8a6828 100%)',
+        stock: 'in_stock',
+      },
+    ],
+    dummy: true,
+  },
+  {
+    id: 'sk-ivory-set',
+    name: 'Ivory Shalwar Kameez',
+    category: 'Shalwar Kameez',
+    pricePerMeter: 12500,
+    note: 'Stitched · made to measure',
+    description:
+      'A quiet ivory set from our F-8 atelier — kameez and shalwar, cut to your measurements and finished by hand.',
+    colors: [
+      {
+        id: 'ivory',
+        name: 'Ivory',
+        swatch: 'linear-gradient(145deg, #f7f1e8 0%, #e8dcc8 55%, #d4c4a8 100%)',
+        stock: 'in_stock',
+      },
+      {
+        id: 'sand',
+        name: 'Sand',
+        swatch: 'linear-gradient(145deg, #e8d5b8 0%, #d0b48c 55%, #b08c64 100%)',
+        stock: 'ask',
+      },
+    ],
+    dummy: true,
+  },
+  {
+    id: 'sk-navy-set',
+    name: 'Midnight Shalwar Kameez',
+    category: 'Shalwar Kameez',
+    pricePerMeter: 14500,
+    note: 'Stitched · evening wear',
+    description:
+      'Deep navy wash-and-wear, stitched as a clean shalwar kameez — sharp collar, easy drape, delivered ready to wear.',
+    colors: [
+      {
+        id: 'navy',
+        name: 'Midnight',
+        swatch: 'linear-gradient(145deg, #1a3358 0%, #0b1c38 55%, #06101f 100%)',
+        stock: 'in_stock',
+      },
+    ],
+    dummy: true,
+  },
+  {
+    id: 'waistcoat-charcoal',
+    name: 'Charcoal Waistcoat',
+    category: 'Waistcoat',
+    pricePerMeter: 8500,
+    note: 'Stitched · layering piece',
+    description:
+      'A tailored waistcoat in charcoal — worn over kameez for winter gatherings, or with a coat for a quieter formal line.',
+    colors: [
+      {
+        id: 'charcoal',
+        name: 'Charcoal',
+        swatch: 'linear-gradient(145deg, #6b6f76 0%, #3d4048 55%, #1e2024 100%)',
+        stock: 'in_stock',
+      },
+      {
+        id: 'camel',
+        name: 'Camel',
+        swatch: 'linear-gradient(145deg, #c4a882 0%, #a88860 55%, #806440 100%)',
+        stock: 'low',
+      },
+    ],
+    dummy: true,
+  },
+  {
+    id: 'coat-winter',
+    name: 'Winter Overcoat',
+    category: 'Coat',
+    pricePerMeter: 22000,
+    note: 'Stitched · winter coat',
+    description:
+      'A long winter coat from the atelier — warm cloth, clean shoulders, and a length that sits well over shalwar kameez.',
+    colors: [
+      {
+        id: 'olive',
+        name: 'Olive',
+        swatch: 'linear-gradient(145deg, #6a6e4e 0%, #4a4e34 55%, #2c2e1c 100%)',
+        stock: 'ask',
+      },
+      {
+        id: 'ink',
+        name: 'Ink',
+        swatch: 'linear-gradient(145deg, #2a3344 0%, #161c28 55%, #0a0e14 100%)',
         stock: 'in_stock',
       },
     ],

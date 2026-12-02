@@ -1,4 +1,4 @@
-import { heicTo, isHeic } from 'heic-to'
+import { compressImageFile } from './images'
 import { supabase } from './supabase'
 
 const BUCKET = 'fabrics'
@@ -20,21 +20,11 @@ function isLikelyImage(file: File) {
   return /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i.test(file.name)
 }
 
-function fileExt(file: File) {
-  const fromName = file.name.split('.').pop()?.toLowerCase()
-  if (fromName && /^[a-z0-9]+$/.test(fromName) && fromName.length <= 5) {
-    if (fromName === 'heic' || fromName === 'heif') return 'jpg'
-    return fromName
-  }
-  if (file.type === 'image/png') return 'png'
-  if (file.type === 'image/webp') return 'webp'
-  if (file.type === 'image/gif') return 'gif'
-  return 'jpg'
-}
-
-/** Convert HEIC/HEIF (and similar) to JPEG so every browser can display them. */
-async function prepareImageFile(file: File): Promise<File> {
+async function convertHeicIfNeeded(file: File): Promise<File> {
   const looksHeic = isHeicLike(file)
+  if (!looksHeic) return file
+
+  const { heicTo, isHeic } = await import('heic-to')
   const detectedHeic = looksHeic || (await isHeic(file).catch(() => false))
   if (!detectedHeic) return file
 
@@ -52,12 +42,13 @@ export async function uploadFabricImage(file: File, folder: string): Promise<str
   if (!supabase) throw new Error('Supabase is not configured.')
   if (!isLikelyImage(file)) throw new Error('Please choose an image file.')
 
-  const ready = await prepareImageFile(file)
-  const path = `${folder.replace(/^\/+|\/+$/g, '')}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt(ready)}`
+  const converted = await convertHeicIfNeeded(file)
+  const ready = await compressImageFile(converted)
+  const path = `${folder.replace(/^\/+|\/+$/g, '')}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
   const { error } = await supabase.storage.from(BUCKET).upload(path, ready, {
     cacheControl: '3600',
     upsert: false,
-    contentType: ready.type || 'image/jpeg',
+    contentType: 'image/jpeg',
   })
   if (error) throw error
 

@@ -1,12 +1,30 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { FabricPhoto } from '../components/FabricPhoto'
+import { PageMeta } from '../components/PageMeta'
 import { SiteFooter } from '../components/SiteFooter'
 import { SiteShell } from '../components/SiteShell'
 import { useContent } from '../context/ContentContext'
 import { shop } from '../data/shop'
 import { formatMoney } from '../lib/money'
-import { stockLabel } from '../lib/fabricsUi'
-import { fabricOrderMessage, whatsappUrl } from '../lib/whatsapp'
+import { fabricImageSrc } from '../lib/images'
+import { isGarment, priceUnit, stockLabel } from '../lib/fabricsUi'
+import { fabricOrderMessage, garmentOrderMessage, whatsappUrl } from '../lib/whatsapp'
+
+/** "3.5 – 4 m" → "4": use the upper end of a guide range. */
+function suggestedMeters(range: string) {
+  const nums = range.match(/\d+(\.\d+)?/g)
+  return nums?.length ? nums[nums.length - 1] : '4'
+}
+
+function prefetchImage(url?: string) {
+  if (!url) return
+  const src = fabricImageSrc(url, 1400)
+  if (!src) return
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = src
+}
 
 export function FabricDetailPage() {
   const { fabricId } = useParams<{ fabricId: string }>()
@@ -21,6 +39,11 @@ export function FabricDetailPage() {
     setMeters('4')
   }, [fabric?.id, fabric?.colors])
 
+  useEffect(() => {
+    fabric?.colors.forEach((color) => prefetchImage(color.image))
+    prefetchImage(fabric?.image)
+  }, [fabric])
+
   if (ready && !fabric) {
     return <Navigate to="/collection" replace />
   }
@@ -28,47 +51,73 @@ export function FabricDetailPage() {
   if (!fabric) {
     return (
       <SiteShell active="collection">
+        <PageMeta title="Fabric" />
         <main className="detail-page">
-          <p className="admin-muted" style={{ padding: '4rem 1.5rem' }}>
-            Loading…
-          </p>
+          <div className="detail-stage">
+            <div className="detail-cloth skeleton-block" />
+            <div className="detail-panel">
+              <div className="skeleton-line wide" />
+              <div className="skeleton-line" />
+              <div className="skeleton-line short" />
+            </div>
+          </div>
         </main>
       </SiteShell>
     )
   }
 
   const selected = fabric.colors.find((c) => c.id === colorId) ?? fabric.colors[0]
+  const parsedMeters = Number.parseFloat(metersValue)
+  const metersNumber = parsedMeters > 0 && parsedMeters <= 50 ? parsedMeters : undefined
+  const stitchHref = `/stitching?fabric=${encodeURIComponent(fabric.id)}${
+    selected ? `&colour=${encodeURIComponent(selected.name)}` : ''
+  }`
+  const garment = isGarment(fabric)
+  const unit = priceUnit(fabric)
   const orderHref = whatsappUrl(
-    fabricOrderMessage(fabric.name, fabric.pricePerMeter, selected?.name).replace(
-      '• Meters needed: (e.g. 3.5 – 4 for shalwar kameez)',
-      `• Meters needed: ${metersValue}`,
-    ),
+    garment
+      ? garmentOrderMessage(
+          fabric.name,
+          fabric.category,
+          fabric.pricePerMeter,
+          selected?.name,
+        )
+      : fabricOrderMessage(fabric.name, fabric.pricePerMeter, selected?.name, metersNumber),
   )
+  const orderLabel = garment
+    ? `Order ${selected?.name ?? fabric.name}`
+    : selected?.name
+      ? `Order ${selected.name} · ${metersValue}m`
+      : 'Order on WhatsApp'
+  const heroImage = selected?.image || fabric.image
 
   return (
     <SiteShell active="collection">
+      <PageMeta
+        title={fabric.name}
+        description={`${fabric.name} — ${fabric.note || fabric.category}. ${formatMoney(fabric.pricePerMeter)} / ${unit}. Free delivery across Pakistan.`}
+        image={heroImage}
+      />
       <main className="detail-page">
         <div className="detail-stage">
           <div
             className="detail-cloth"
-            style={
-              selected?.image
-                ? {
-                    backgroundImage: `url(${selected.image})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }
-                : { background: selected?.swatch }
-            }
+            style={heroImage ? undefined : { background: selected?.swatch }}
             key={selected?.id}
-            role="img"
-            aria-label={`${fabric.name} — ${selected?.name ?? 'colour sample'}`}
           >
+            {heroImage ? (
+              <FabricPhoto
+                src={heroImage}
+                alt={`${fabric.name} — ${selected?.name ?? 'colour sample'}`}
+                width={1400}
+                eager
+                className="detail-cloth-img"
+              />
+            ) : (
+              <span className="detail-photo-badge">Sample swatch · real photo soon</span>
+            )}
             <span className="detail-cloth-grain" />
             <span className="detail-cloth-sheen" />
-            {!selected?.image ? (
-              <span className="detail-photo-badge">Sample swatch · real photo soon</span>
-            ) : null}
           </div>
 
           <div className="detail-panel">
@@ -78,7 +127,9 @@ export function FabricDetailPage() {
 
             <p className="eyebrow">{fabric.category}</p>
             <h1 className="detail-title">{fabric.name}</h1>
-            <p className="detail-price">{formatMoney(fabric.pricePerMeter)} / metre</p>
+            <p className="detail-price">
+              {formatMoney(fabric.pricePerMeter)} / {unit}
+            </p>
             <p className="detail-note">{fabric.note}</p>
             <p className="detail-desc">{fabric.description}</p>
 
@@ -106,20 +157,22 @@ export function FabricDetailPage() {
                         aria-selected={active}
                         className={`detail-color-chip${active ? ' is-active' : ''}`}
                         onClick={() => setColorId(color.id)}
+                        onPointerEnter={() => prefetchImage(color.image)}
+                        onFocus={() => prefetchImage(color.image)}
                       >
                         <span
                           className="detail-color-swatch"
-                          style={
-                            color.image
-                              ? {
-                                  backgroundImage: `url(${color.image})`,
-                                  backgroundSize: 'cover',
-                                  backgroundPosition: 'center',
-                                }
-                              : { background: color.swatch }
-                          }
+                          style={color.image ? undefined : { background: color.swatch }}
                           aria-hidden
                         >
+                          {color.image ? (
+                            <FabricPhoto
+                              src={color.image}
+                              alt=""
+                              width={160}
+                              className="detail-color-swatch-img"
+                            />
+                          ) : null}
                           <span className="fabric-grain" />
                         </span>
                         <span className="detail-color-meta">
@@ -135,9 +188,14 @@ export function FabricDetailPage() {
               </ul>
             </div>
 
+            {garment ? (
+            <p className="detail-hint">
+              Made to measure in F-8 — share size on WhatsApp, or visit for a fitting.
+            </p>
+            ) : (
             <div className="detail-meters">
               <label htmlFor="meters-input" className="visit-label">
-                Meters (guide)
+                How many meters?
               </label>
               <div className="detail-meters-row">
                 <input
@@ -155,25 +213,39 @@ export function FabricDetailPage() {
                       key={g.id}
                       type="button"
                       className="meters-hint"
-                      onClick={() =>
-                        setMeters(g.id === 'sk-standard' ? '4' : '4.5')
-                      }
+                      onClick={() => setMeters(suggestedMeters(g.meters))}
                     >
                       {g.label}: {g.meters}
                     </button>
                   ))}
                 </div>
               </div>
+              {metersNumber ? (
+                <p className="detail-estimate">
+                  Estimated total: <strong>{formatMoney(metersNumber * fabric.pricePerMeter)}</strong>
+                  <span>
+                    {metersNumber} m × {formatMoney(fabric.pricePerMeter)} · free delivery · we
+                    confirm before cutting
+                  </span>
+                </p>
+              ) : null}
             </div>
+            )}
 
             <div className="detail-actions">
               <a className="btn btn-navy" href={orderHref} target="_blank" rel="noreferrer">
-                Order on WhatsApp
+                {orderLabel}
               </a>
               <Link className="btn btn-ghost" to="/collection">
                 More fabrics
               </Link>
             </div>
+
+            {garment ? null : (
+              <Link className="detail-stitch-link" to={stitchHref}>
+                Want this stitched too? Start a stitching order →
+              </Link>
+            )}
 
             <p className="detail-hint">
               {shop.payment.note} {shop.deliveryTiming}.

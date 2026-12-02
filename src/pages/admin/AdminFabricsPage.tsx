@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useContent } from '../../context/ContentContext'
 import type { Fabric, FabricCategory, FabricColor, StockStatus } from '../../data/fabrics'
+import { fabricCategories, filterFabrics } from '../../lib/fabricsUi'
 import { uploadFabricImage } from '../../lib/storage'
 import { supabase } from '../../lib/supabase'
 
@@ -13,6 +14,9 @@ const categories: FabricCategory[] = [
   'Winter',
   'Satin',
   'Occasion',
+  'Shalwar Kameez',
+  'Waistcoat',
+  'Coat',
 ]
 
 const stockOptions: { value: StockStatus; label: string }[] = [
@@ -53,11 +57,13 @@ export function AdminFabricsPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<FabricCategory | 'All'>('All')
 
-  const sorted = useMemo(
-    () => [...fabrics].sort((a, b) => a.name.localeCompare(b.name)),
-    [fabrics],
-  )
+  const sorted = useMemo(() => {
+    const filtered = filterFabrics(fabrics, query, category)
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name))
+  }, [fabrics, query, category])
 
   const startCreate = () => {
     setEditing(emptyFabric())
@@ -206,12 +212,42 @@ export function AdminFabricsPage() {
       <header className="admin-page-head row">
         <div>
           <h2>Collections</h2>
-          <p className="admin-muted">Fabrics shown on the site and collection page.</p>
+          <p className="admin-muted">
+            Same list as the website. Click a name to edit here — “View site” opens the public
+            page in a new tab.
+          </p>
         </div>
         <button type="button" className="admin-btn" onClick={startCreate}>
           Add collection
         </button>
       </header>
+
+      <div className="admin-toolbar">
+        <label className="admin-field">
+          <span className="visually-hidden">Search collections</span>
+          <input
+            type="search"
+            placeholder="Search name, colour, category…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="admin-filter-row" role="group" aria-label="Filter by category">
+          {fabricCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`filter-chip${category === cat ? ' is-active' : ''}`}
+              onClick={() => setCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <p className="admin-muted">
+          {sorted.length} of {fabrics.length} collections
+        </p>
+      </div>
 
       {error ? <p className="admin-error">{error}</p> : null}
 
@@ -289,7 +325,9 @@ export function AdminFabricsPage() {
                 {uploading === 'cover' ? (
                   <span className="admin-hint">Uploading (HEIC converts to JPG)…</span>
                 ) : (
-                  <span className="admin-hint">JPG, PNG, WebP, HEIC — HEIC is converted automatically.</span>
+                  <span className="admin-hint">
+                    JPG, PNG, WebP, HEIC — converted and resized for the web automatically.
+                  </span>
                 )}
                 {editing.image ? (
                   <button
@@ -432,12 +470,21 @@ export function AdminFabricsPage() {
             </tr>
           </thead>
           <tbody>
+            {sorted.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="admin-muted">
+                  No collections match this search. If the website still shows extra fabrics,
+                  they were starter/demo data — add them here or import starter content from the
+                  dashboard.
+                </td>
+              </tr>
+            ) : null}
             {sorted.map((fabric) => (
               <tr key={fabric.id}>
                 <td>
-                  <Link to={`/collection/${fabric.id}`} target="_blank" rel="noreferrer">
+                  <button type="button" className="admin-name-btn" onClick={() => startEdit(fabric)}>
                     {fabric.name}
-                  </Link>
+                  </button>
                 </td>
                 <td>{fabric.category}</td>
                 <td>Rs {fabric.pricePerMeter}</td>
@@ -446,6 +493,14 @@ export function AdminFabricsPage() {
                   <button type="button" className="admin-link-btn" onClick={() => startEdit(fabric)}>
                     Edit
                   </button>
+                  <Link
+                    className="admin-link-btn"
+                    to={`/collection/${fabric.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View site
+                  </Link>
                   <button
                     type="button"
                     className="admin-link-btn danger"

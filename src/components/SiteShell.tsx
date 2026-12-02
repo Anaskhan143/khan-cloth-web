@@ -5,14 +5,14 @@ import { StickyWhatsApp } from './StickyWhatsApp'
 
 type SiteShellProps = {
   children: ReactNode
-  active?: 'home' | 'collection'
+  active?: 'home' | 'collection' | 'stitching'
 }
 
 const navItems = [
-  { to: '/collection', label: 'Collection', match: 'collection' as const },
-  { to: '/#order', label: 'Order' },
-  { to: '/#atelier', label: 'Atelier' },
-  { to: '/#visit', label: 'Visit' },
+  { to: '/collection', label: 'Fabrics', match: 'collection' as const },
+  { to: '/stitching', label: 'Stitching', match: 'stitching' as const },
+  { to: '/#order', label: 'How to order' },
+  { to: '/#visit', label: 'Visit shop' },
 ]
 
 export function SiteShell({ children, active = 'home' }: SiteShellProps) {

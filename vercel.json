@@ -1,3 +1,11 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "functions": {
+    "api/fabric-page.ts": { "includeFiles": "dist/index.html" }
+  },
+  "rewrites": [
+    { "source": "/collection/:id", "destination": "/api/fabric-page?id=:id" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/robots.txt", "destination": "/api/robots" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

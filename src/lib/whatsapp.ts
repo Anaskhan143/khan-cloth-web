@@ -9,40 +9,80 @@ export function fabricOrderMessage(
   fabricName: string,
   pricePerMeter: number,
   colorName?: string,
+  meters?: number,
 ) {
   const colorLine = colorName ? `• Colour: ${colorName}\n` : ''
+  const metersLine = meters
+    ? `• Meters: ${meters} (approx. Rs ${(meters * pricePerMeter).toLocaleString('en-PK')})`
+    : '• Meters: (e.g. 3.5 – 4 for shalwar kameez)'
   return `Assalam o Alaikum Khan Cloth!
 
 I want to order fabric:
 • Fabric: ${fabricName}
-${colorLine}• Price shown: Rs ${pricePerMeter}/meter (please confirm)
-• Meters needed: (e.g. 3.5 – 4 for shalwar kameez)
-• City / Address: 
-• Phone: 
+${colorLine}• Price shown: Rs ${pricePerMeter.toLocaleString('en-PK')}/meter (please confirm)
+${metersLine}
+• City / Address:
 
-Free delivery all over Pakistan — usually 2–4 working days after confirmation.`
+Free delivery all over Pakistan.`
+}
+
+export function garmentOrderMessage(
+  name: string,
+  category: string,
+  price: number,
+  colorName?: string,
+) {
+  const colorLine = colorName ? `• Colour: ${colorName}\n` : ''
+  return `Assalam o Alaikum Khan Cloth!
+
+I want to order a stitched piece:
+• Piece: ${name}
+• Type: ${category}
+${colorLine}• Price shown: Rs ${price.toLocaleString('en-PK')} per piece (please confirm)
+• Size: I will visit the shop / share my measurements
+• City / Address:
+
+Free delivery all over Pakistan.`
 }
 
 export function generalOrderMessage() {
   return `Assalam o Alaikum Khan Cloth!
 
 I want to order fabric / ask about availability.
-• Fabric interest: 
-• Colour: 
-• Meters: (e.g. 3.5 – 4 for shalwar kameez)
-• City / Address: 
-• Phone: 
-
-Free delivery all over Pakistan.`
+• Fabric:
+• Colour:
+• Meters:
+• City: `
 }
 
-export function tailoringMessage() {
-  return `Assalam o Alaikum Khan Cloth!
+export type StitchingOrder = {
+  garment: string
+  cloth: string
+  sizing: string
+  measurements: Array<{ label: string; value: string }>
+  notes: string
+  name: string
+  city: string
+}
 
-I want shalwar kameez stitching.
-• Prefer: Shop measurement / I will share measurements
-• Measurements (if ready): 
-• Fabric: (from shop / sending my own)
-• City / Delivery address: 
-• Phone: `
+export function stitchingOrderMessage(order: StitchingOrder) {
+  const lines = [
+    'Assalam o Alaikum Khan Cloth!',
+    '',
+    'I want stitching (silai):',
+    `• Stitch: ${order.garment}`,
+    `• Cloth: ${order.cloth}`,
+    `• Size: ${order.sizing}`,
+  ]
+  const filled = order.measurements.filter((m) => m.value.trim())
+  if (filled.length) {
+    lines.push('', 'Measurements (inches):')
+    filled.forEach((m) => lines.push(`• ${m.label}: ${m.value.trim()}`))
+  }
+  if (order.notes.trim()) lines.push('', `Style notes: ${order.notes.trim()}`)
+  lines.push('')
+  if (order.name.trim()) lines.push(`Name: ${order.name.trim()}`)
+  lines.push(`City: ${order.city.trim() || '(please add)'}`)
+  lines.push('', 'Please confirm the price and ready date.')
+  return lines.join('\n')
 }
